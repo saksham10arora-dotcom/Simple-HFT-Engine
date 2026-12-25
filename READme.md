@@ -67,13 +67,16 @@ include/
   Trade.hpp         - execution report (POD)
   PriceLevel.hpp    - intrusive linked list: push_back, remove, pop_front
   MemoryPool.hpp    - bump-pointer arena with free-list recycling
+  SPSCRing.hpp      - lock-free single-producer, single-consumer ring
   OrderBook.hpp     - the engine: flat arrays, matching, submit/cancel/modify
 
 src/
   main.cpp          - demo + benchmark
+  threaded_engine.cpp - feed thread + matching thread over the lock-free ring
 
 tests/
   test_engine.cpp   - 21 unit tests
+  test_spsc.cpp     - concurrency test for the lock-free ring
   benchmark.cpp     - 2M order throughput and latency percentiles
 
 research/
@@ -103,7 +106,19 @@ Run tests:
 
 ## Performance
 
-Numbers from `bench_compare.exe` on my machine (2M orders, same seed, Release mode):
+Numbers from `bench_compare` (2M orders, same seed, one matching thread, Release build). Each figure is the median of 9 runs on an Apple M5:
+
+| Architecture | Throughput | p50 | p99 | p999 |
+|---|---|---|---|---|
+| Tree + Deque | 9.3M/s | 83ns | 375ns | 833ns |
+| Array + Deque | 15.9M/s | 42ns | 250ns | 709ns |
+| Array + Intrusive | **30.6M/s** | 42ns | **125ns** | 542ns |
+
+The timer on this machine ticks about every 42ns, so the latency figures are rounded to that step.
+
+The two-thread version (`threaded_engine`), where a feed thread passes orders to the matching thread over a lock-free ring, runs at about 15M orders/sec on the same machine.
+
+Original results on my older Windows PC (MSVC):
 
 | Architecture | Throughput | p50 | p99 | p999 |
 |---|---|---|---|---|
@@ -111,7 +126,7 @@ Numbers from `bench_compare.exe` on my machine (2M orders, same seed, Release mo
 | Array + Deque | 1.36M/s | 500ns | 2200ns | 24μs |
 | Array + Intrusive | 2.57M/s | 300ns | 900ns | 3.4μs |
 
-The big takeaway wasn't the absolute numbers (which depend on hardware), but the relative improvement and especially the tail latency. p999 going from 45μs to 3.4μs was the most satisfying part: a 13x reduction in worst-case latency.
+The absolute numbers depend on the hardware, but the final design is about 3x faster than the first one on both machines.
 
 ## Key design decisions
 
@@ -142,7 +157,6 @@ The big takeaway wasn't the absolute numbers (which depend on hardware), but the
 - Add proper logging with nanosecond timestamps
 - Implement a FIX protocol parser for realistic message input
 - Add multi-symbol support (currently single-symbol)
-- Try lock-free queues for multi-threaded feeding
 - Profile with Intel VTune instead of just wall-clock timing
 
 ## Tech
@@ -150,7 +164,7 @@ The big takeaway wasn't the absolute numbers (which depend on hardware), but the
 - C++17
 - CMake
 - No external dependencies
-- Tested on MSVC 17.x (Windows 11)
+- Tested on MSVC 17.x (Windows 11) and Apple clang 21 (macOS)
 
 ---
 
