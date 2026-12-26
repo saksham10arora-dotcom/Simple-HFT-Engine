@@ -25,7 +25,7 @@ find_package(Threads REQUIRED)
 # Main engine demo
 add_executable(hft_engine src/main.cpp)
 
-# Unit tests (21 tests)
+# Unit tests (25 tests)
 add_executable(test_engine tests/test_engine.cpp)
 
 # Performance benchmark (2M orders)
