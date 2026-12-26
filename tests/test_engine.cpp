@@ -372,6 +372,90 @@ TEST(test_fok_order_rejects)
     ASSERT_EQ(book.totalOrders(), 1); // Book unchanged
 }
 
+TEST(test_ioc_buy_respects_limit)
+{
+    MemoryPool<Order> pool(10);
+    OrderBook book(9000, 11000);
+
+    Order* s1 = pool.allocate(); *s1 = {1, 10000, 20, Side::Sell};
+    Order* s2 = pool.allocate(); *s2 = {2, 10100, 50, Side::Sell};
+    book.addOrder(s1);
+    book.addOrder(s2);
+
+    // Limit 10000: may take s1, must not touch s2
+    Order* ioc = pool.allocate(); *ioc = {3, 10000, 50, Side::Buy, OrderType::IOC};
+    std::vector<Trade> trades;
+    book.submitOrder(ioc, trades);
+
+    ASSERT_EQ(trades.size(), 1);
+    ASSERT_EQ(trades[0].price_ticks, 10000);
+    ASSERT_EQ(ioc->quantity, 30);
+    ASSERT_EQ(s2->quantity, 50);
+    ASSERT_EQ(book.totalOrders(), 1);
+}
+
+TEST(test_ioc_sell_respects_limit)
+{
+    MemoryPool<Order> pool(10);
+    OrderBook book(9000, 11000);
+
+    Order* b1 = pool.allocate(); *b1 = {1, 10000, 20, Side::Buy};
+    Order* b2 = pool.allocate(); *b2 = {2, 9900, 50, Side::Buy};
+    book.addOrder(b1);
+    book.addOrder(b2);
+
+    // Limit 10000: may take b1, must not touch b2
+    Order* ioc = pool.allocate(); *ioc = {3, 10000, 50, Side::Sell, OrderType::IOC};
+    std::vector<Trade> trades;
+    book.submitOrder(ioc, trades);
+
+    ASSERT_EQ(trades.size(), 1);
+    ASSERT_EQ(trades[0].price_ticks, 10000);
+    ASSERT_EQ(ioc->quantity, 30);
+    ASSERT_EQ(b2->quantity, 50);
+    ASSERT_EQ(book.totalOrders(), 1);
+}
+
+TEST(test_fok_buy_respects_limit)
+{
+    MemoryPool<Order> pool(10);
+    OrderBook book(9000, 11000);
+
+    Order* s1 = pool.allocate(); *s1 = {1, 10000, 20, Side::Sell};
+    Order* s2 = pool.allocate(); *s2 = {2, 10100, 50, Side::Sell};
+    book.addOrder(s1);
+    book.addOrder(s2);
+
+    // 70 for sale, but only 20 within the limit: reject
+    Order* fok = pool.allocate(); *fok = {3, 10000, 50, Side::Buy, OrderType::FOK};
+    std::vector<Trade> trades;
+    book.submitOrder(fok, trades);
+
+    ASSERT_EQ(trades.size(), 0);
+    ASSERT_EQ(fok->quantity, 50);
+    ASSERT_EQ(book.totalOrders(), 2);
+}
+
+TEST(test_fok_sell_respects_limit)
+{
+    MemoryPool<Order> pool(10);
+    OrderBook book(9000, 11000);
+
+    Order* b1 = pool.allocate(); *b1 = {1, 10000, 20, Side::Buy};
+    Order* b2 = pool.allocate(); *b2 = {2, 9900, 50, Side::Buy};
+    book.addOrder(b1);
+    book.addOrder(b2);
+
+    // 70 wanted, but only 20 within the limit: reject
+    Order* fok = pool.allocate(); *fok = {3, 10000, 50, Side::Sell, OrderType::FOK};
+    std::vector<Trade> trades;
+    book.submitOrder(fok, trades);
+
+    ASSERT_EQ(trades.size(), 0);
+    ASSERT_EQ(fok->quantity, 50);
+    ASSERT_EQ(book.totalOrders(), 2);
+}
+
 // ═══════════════════════════════════════════════════════════════
 //  O(1) Cancel Verification
 // ═══════════════════════════════════════════════════════════════
@@ -470,6 +554,10 @@ int main()
     RUN(test_ioc_order);
     RUN(test_fok_order_fills);
     RUN(test_fok_order_rejects);
+    RUN(test_ioc_buy_respects_limit);
+    RUN(test_ioc_sell_respects_limit);
+    RUN(test_fok_buy_respects_limit);
+    RUN(test_fok_sell_respects_limit);
 
     std::cout << "\n[Advanced]\n";
     RUN(test_cancel_middle_of_queue);

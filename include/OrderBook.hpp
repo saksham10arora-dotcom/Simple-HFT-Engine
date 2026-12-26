@@ -150,7 +150,7 @@ private:
         {
             for (int64_t t = best_ask_; t <= max_tick_ && remaining > 0; ++t)
             {
-                if (order->type == OrderType::Limit && order->price_ticks < t)
+                if (order->type != OrderType::Market && order->price_ticks < t)
                     break;
                 const auto& level = askLevel(t);
                 Order* cur = level.head;
@@ -166,7 +166,7 @@ private:
         {
             for (int64_t t = best_bid_; t >= min_tick_ && remaining > 0; --t)
             {
-                if (order->type == OrderType::Limit && order->price_ticks > t)
+                if (order->type != OrderType::Market && order->price_ticks > t)
                     break;
                 const auto& level = bidLevel(t);
                 Order* cur = level.head;
@@ -189,7 +189,7 @@ private:
 
         while (buy->quantity > 0 && best_ask_ <= max_tick_)
         {
-            if (buy->type == OrderType::Limit && buy->price_ticks < best_ask_)
+            if (buy->type != OrderType::Market && buy->price_ticks < best_ask_)
                 break;
 
             auto& level = askLevel(best_ask_);
@@ -220,7 +220,7 @@ private:
 
         while (sell->quantity > 0 && best_bid_ >= min_tick_)
         {
-            if (sell->type == OrderType::Limit && sell->price_ticks > best_bid_)
+            if (sell->type != OrderType::Market && sell->price_ticks > best_bid_)
                 break;
 
             auto& level = bidLevel(best_bid_);

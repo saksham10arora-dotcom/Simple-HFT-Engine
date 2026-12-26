@@ -75,7 +75,7 @@ src/
   threaded_engine.cpp - feed thread + matching thread over the lock-free ring
 
 tests/
-  test_engine.cpp   - 21 unit tests
+  test_engine.cpp   - 25 unit tests
   test_spsc.cpp     - concurrency test for the lock-free ring
   benchmark.cpp     - 2M order throughput and latency percentiles
 
@@ -99,7 +99,7 @@ Run the engine:
 
 Run tests:
 ```bash
-./build/Release/test_engine.exe     # 21 tests
+./build/Release/test_engine.exe     # 25 tests
 ./build/Release/benchmark.exe       # 2M order benchmark
 ./build/Release/bench_compare.exe   # 3-architecture comparison
 ```
